@@ -11,13 +11,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// F1Session is the internal representation of an F1 session.
 type F1Session struct {
-	Country     string
-	SessionName string
-	SessionType string
-	StartTime   time.Time
+	Country     string    `json:"country"`
+	SessionName string    `json:"session_name"`
+	SessionType string    `json:"session_type"`
+	StartTime   time.Time `json:"start_time"`
 }
 
+// APISession maps the OpenF1 API response fields.
 type APISession struct {
 	SessionKey  int    `json:"session_key"`
 	SessionName string `json:"session_name"`
@@ -28,10 +30,24 @@ type APISession struct {
 	Year        int    `json:"year"`
 }
 
-// Encontra a próxima sessão (real ou simulada)
-func getNextSession() (*F1Session, error) {
-	// Tenta buscar da API (substitua por ano atual se quiser testar com dados reais)
-	resp, err := http.Get("https://api.openf1.org/v1/sessions?year=2026")
+// CountdownMessage is the payload sent over SSE every second.
+type CountdownMessage struct {
+	Session     string `json:"session"`
+	Country     string `json:"country"`
+	SessionName string `json:"session_name"`
+	SessionType string `json:"session_type"`
+	Countdown   string `json:"countdown"`
+	Days        int    `json:"days"`
+	Hours       int    `json:"hours"`
+	Minutes     int    `json:"minutes"`
+	Seconds     int    `json:"seconds"`
+	Started     bool   `json:"started"`
+}
+
+// fetchSessions retrieves all upcoming sessions for the given year from the OpenF1 API.
+func fetchSessions(year int) ([]F1Session, error) {
+	url := fmt.Sprintf("https://api.openf1.org/v1/sessions?year=%d", year)
+	resp, err := http.Get(url)
 	if err != nil {
 		return nil, err
 	}
@@ -44,16 +60,14 @@ func getNextSession() (*F1Session, error) {
 	}
 
 	now := time.Now()
-	var futureSessions []F1Session
-
+	var upcoming []F1Session
 	for _, s := range apiSessions {
 		startTime, err := time.Parse(time.RFC3339, s.DateStart)
 		if err != nil {
 			continue
 		}
-		// Considera apenas futuras (ou próximas)
 		if startTime.After(now) {
-			futureSessions = append(futureSessions, F1Session{
+			upcoming = append(upcoming, F1Session{
 				Country:     s.CountryName,
 				SessionName: s.SessionName,
 				SessionType: s.SessionType,
@@ -62,117 +76,131 @@ func getNextSession() (*F1Session, error) {
 		}
 	}
 
-	if len(futureSessions) > 0 {
-		sort.Slice(futureSessions, func(i, j int) bool {
-			return futureSessions[i].StartTime.Before(futureSessions[j].StartTime)
-		})
-		return &futureSessions[0], nil
-	}
+	sort.Slice(upcoming, func(i, j int) bool {
+		return upcoming[i].StartTime.Before(upcoming[j].StartTime)
+	})
+	return upcoming, nil
+}
 
-	// Se não houver sessões futuras na API (ex: 2024 já passou), retorna uma sessão simulada para teste
-	// Isso é útil para desenvolvimento. Ajuste a data para algo no futuro.
-	simulatedStart := time.Now().Add(2 * time.Minute) // Começa em 2 minutos
+// getNextSession returns the soonest upcoming session, or a simulated one for local dev.
+func getNextSession() (*F1Session, error) {
+	sessions, err := fetchSessions(2026)
+	if err != nil {
+		return nil, err
+	}
+	if len(sessions) > 0 {
+		return &sessions[0], nil
+	}
+	// Fallback: simulated session 2 minutes from now (useful during off-season dev)
+	simulated := time.Now().Add(2 * time.Minute)
 	return &F1Session{
-		Country:     "Teste",
-		SessionName: "Sessão de Teste",
+		Country:     "Test",
+		SessionName: "Test Session",
 		SessionType: "Test",
-		StartTime:   simulatedStart,
+		StartTime:   simulated,
 	}, nil
+}
+
+// remainingParts breaks a duration into days, hours, minutes, seconds.
+func remainingParts(d time.Duration) (days, hours, minutes, seconds int) {
+	total := int(d.Seconds())
+	days = total / 86400
+	hours = (total % 86400) / 3600
+	minutes = (total % 3600) / 60
+	seconds = total % 60
+	return
+}
+
+// corsMiddleware allows cross-origin requests from the Next.js dev server.
+func corsMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
+		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if c.Request.Method == http.MethodOptions {
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+		c.Next()
+	}
 }
 
 func main() {
 	r := gin.Default()
+	r.Use(corsMiddleware())
 
-	// Rota para página HTML simples que mostra o contador
-	r.GET("/", func(c *gin.Context) {
-		c.Header("Content-Type", "text/html")
-		c.String(200, `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Contador F1</title>
-            <style>
-                body { font-family: Arial; text-align: center; margin-top: 50px; }
-                #countdown { font-size: 48px; margin: 20px; }
-                #session { font-size: 24px; color: #555; }
-            </style>
-        </head>
-        <body>
-            <h1>Proxima Sessao de F1</h1>
-            <div id="session"></div>
-            <div id="countdown">--:--:--</div>
-            <script>
-                const evtSource = new EventSource("/countdown");
-                evtSource.onmessage = function(event) {
-                    const data = JSON.parse(event.data);
-                    document.getElementById("session").innerText = data.session;
-                    document.getElementById("countdown").innerText = data.countdown;
-                };
-                evtSource.onerror = function() {
-                    document.getElementById("countdown").innerText = "Conexão perdida";
-                };
-            </script>
-        </body>
-        </html>
-        `)
+	// GET /api/next-session – returns the next upcoming session as JSON.
+	r.GET("/api/next-session", func(c *gin.Context) {
+		session, err := getNextSession()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, session)
 	})
 
-	// Endpoint SSE que envia o contador atualizado
+	// GET /api/sessions – returns all upcoming sessions for 2026 as JSON.
+	r.GET("/api/sessions", func(c *gin.Context) {
+		sessions, err := fetchSessions(2026)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, sessions)
+	})
+
+	// GET /countdown – SSE stream that pushes a countdown tick every second.
 	r.GET("/countdown", func(c *gin.Context) {
-		// Headers necessários para SSE
 		c.Writer.Header().Set("Content-Type", "text/event-stream")
 		c.Writer.Header().Set("Cache-Control", "no-cache")
 		c.Writer.Header().Set("Connection", "keep-alive")
-		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
 
-		// Obtém a próxima sessão
 		session, err := getNextSession()
 		if err != nil {
-			// Envia erro e encerra
 			fmt.Fprintf(c.Writer, "event: error\ndata: %s\n\n", err.Error())
 			c.Writer.Flush()
 			return
 		}
 
-		// Canal para detectar quando o cliente desconecta
 		clientGone := c.Writer.CloseNotify()
-
 		ticker := time.NewTicker(1 * time.Second)
 		defer ticker.Stop()
 
 		for {
 			select {
 			case <-clientGone:
-				// Cliente desconectou, encerra a goroutine
 				return
 			case <-ticker.C:
-				now := time.Now()
-				remaining := session.StartTime.Sub(now)
-
+				remaining := time.Until(session.StartTime)
 				if remaining <= 0 {
-					// Sessão começou
-					fmt.Fprintf(c.Writer, "event: started\ndata: A sessão começou!\n\n")
+					msg := CountdownMessage{
+						Session:     fmt.Sprintf("%s - %s", session.Country, session.SessionName),
+						Country:     session.Country,
+						SessionName: session.SessionName,
+						SessionType: session.SessionType,
+						Countdown:   "00:00:00:00",
+						Started:     true,
+					}
+					data, _ := json.Marshal(msg)
+					fmt.Fprintf(c.Writer, "event: started\ndata: %s\n\n", data)
 					c.Writer.Flush()
 					return
 				}
 
-				// Formata o tempo restante
-				hours := int(remaining.Hours())
-				minutes := int(remaining.Minutes()) % 60
-				seconds := int(remaining.Seconds()) % 60
-				countdownStr := fmt.Sprintf("%02d:%02d:%02d", hours, minutes, seconds)
-
-				// Cria objeto JSON para enviar
-				msg := struct {
-					Session   string `json:"session"`
-					Countdown string `json:"countdown"`
-				}{
-					Session:   fmt.Sprintf("%s - %s", session.Country, session.SessionName),
-					Countdown: countdownStr,
+				d, h, m, s := remainingParts(remaining)
+				msg := CountdownMessage{
+					Session:     fmt.Sprintf("%s - %s", session.Country, session.SessionName),
+					Country:     session.Country,
+					SessionName: session.SessionName,
+					SessionType: session.SessionType,
+					Countdown:   fmt.Sprintf("%02d:%02d:%02d:%02d", d, h, m, s),
+					Days:        d,
+					Hours:       h,
+					Minutes:     m,
+					Seconds:     s,
+					Started:     false,
 				}
 				data, _ := json.Marshal(msg)
-
-				// Envia evento SSE
 				fmt.Fprintf(c.Writer, "data: %s\n\n", data)
 				c.Writer.Flush()
 			}
