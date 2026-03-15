@@ -7,7 +7,7 @@ export default function Home() {
     <main className="min-h-screen bg-black text-white">
       {/* Header */}
       <header className="border-b border-zinc-800">
-        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center gap-3">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
           <span className="w-3 h-8 bg-[#e10600] rounded-sm" />
           <span className="text-xl font-bold tracking-tight uppercase">
             F1 Calendar
@@ -16,7 +16,7 @@ export default function Home() {
       </header>
 
       {/* Content */}
-      <div className="max-w-3xl mx-auto px-6">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6">
         <Countdown />
         <div className="border-t border-zinc-800" />
         <UpcomingSessions />

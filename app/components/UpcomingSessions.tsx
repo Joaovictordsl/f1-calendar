@@ -62,7 +62,7 @@ export default function UpcomingSessions() {
   }, []);
 
   return (
-    <section className="mt-16 mb-12">
+    <section className="mt-10 sm:mt-16 mb-8 sm:mb-12">
       <h3 className="text-xs font-semibold text-zinc-500 uppercase tracking-widest mb-4">
         Upcoming Sessions
       </h3>
@@ -87,7 +87,7 @@ export default function UpcomingSessions() {
           return (
             <li
               key={i}
-              className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 gap-4"
+              className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-3 sm:px-4 py-3 gap-2 sm:gap-4"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <TypeBadge type={s.session_type} />

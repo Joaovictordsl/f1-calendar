@@ -37,8 +37,8 @@ function TypeBadge({ type }: { type: string }) {
 
 function TimeBox({ value, label }: { value: number; label: string }) {
   return (
-    <div className="flex flex-col items-center bg-zinc-900 border border-zinc-800 rounded-xl p-5 sm:p-7 min-w-[70px]">
-      <span className="text-4xl sm:text-6xl font-bold font-mono tabular-nums leading-none">
+    <div className="flex flex-col items-center bg-zinc-900 border border-zinc-800 rounded-xl p-3 sm:p-7 flex-1">
+      <span className="text-3xl sm:text-6xl font-bold font-mono tabular-nums leading-none">
         {String(value).padStart(2, "0")}
       </span>
       <span className="text-[10px] sm:text-xs text-zinc-500 mt-2 tracking-widest">
@@ -82,7 +82,7 @@ export default function Countdown() {
 
   if (error) {
     return (
-      <div className="text-center py-20">
+      <div className="text-center py-12 sm:py-20">
         <p className="text-[#e10600] font-semibold">{error}</p>
         <p className="text-zinc-500 text-sm mt-2">
           Start the backend with{" "}
@@ -94,7 +94,7 @@ export default function Countdown() {
 
   if (!data) {
     return (
-      <div className="text-center py-20">
+      <div className="text-center py-12 sm:py-20">
         <div className="w-8 h-8 border-2 border-[#e10600] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
         <p className="text-zinc-500">Connecting to live data…</p>
       </div>
@@ -103,9 +103,9 @@ export default function Countdown() {
 
   if (started) {
     return (
-      <div className="text-center py-20">
-        <div className="text-6xl mb-6">🏁</div>
-        <h2 className="text-3xl font-bold mb-1">{data.country}</h2>
+      <div className="text-center py-12 sm:py-20">
+        <div className="text-5xl sm:text-6xl mb-4 sm:mb-6">🏁</div>
+        <h2 className="text-2xl sm:text-3xl font-bold mb-1">{data.country}</h2>
         <p className="text-zinc-400 mb-4">{data.session_name}</p>
         <p className="text-green-400 text-xl font-semibold">
           Session has started!
@@ -115,14 +115,14 @@ export default function Countdown() {
   }
 
   return (
-    <section className="text-center py-12">
+    <section className="text-center py-8 sm:py-12">
       <TypeBadge type={data.session_type} />
-      <h2 className="text-5xl font-bold mt-4 mb-1 tracking-tight">
+      <h2 className="text-3xl sm:text-5xl font-bold mt-4 mb-1 tracking-tight">
         {data.country}
       </h2>
-      <p className="text-zinc-400 text-lg mb-10">{data.session_name}</p>
+      <p className="text-zinc-400 text-base sm:text-lg mb-8 sm:mb-10">{data.session_name}</p>
 
-      <div className="flex justify-center gap-3 sm:gap-4 flex-wrap">
+      <div className="flex justify-center gap-2 sm:gap-4">
         <TimeBox value={data.days} label="DAYS" />
         <TimeBox value={data.hours} label="HRS" />
         <TimeBox value={data.minutes} label="MIN" />
