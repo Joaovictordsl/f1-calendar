@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: f1-calendar-api
+    runtime: go
+    repo: https://github.com/seu-usuario/f1-calendar
+    branch: main
+    rootDir: backend
+    buildCommand: go build -o main ./cmd/api
+    startCommand: ./main
+    plan: free
+    envVars:
+      - key: FRONTEND_URL
+        value: https://f1-calendar.vercel.app
+      - key: PORT
+        value: 10000
+      - key: GIN_MODE
+        value: release
+      - key: RENDER
+        value: true
