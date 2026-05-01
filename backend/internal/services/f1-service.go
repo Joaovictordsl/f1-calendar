@@ -1,10 +1,11 @@
 package services
 
 import (
-	"f1-calendar/internal/models"
 	"fmt"
 	"sort"
 	"time"
+
+	"f1-calendar/internal/models"
 )
 
 type F1Service struct {

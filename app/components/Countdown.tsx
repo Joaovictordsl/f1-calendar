@@ -3,12 +3,30 @@
 import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/api";
 
-interface CountdownData {
-  session: string;
+interface Session {
+  id: number;
   country: string;
-  session_name: string;
-  session_type: string;
-  countdown: string;
+  circuit: string;
+  sessionName: string;
+  sessionType: string;
+  startTime: string;
+  endTime: string;
+  round: number;
+  year: number;
+}
+
+interface CountdownResponse {
+  session: Session;
+  timeRemaining: number;
+  isActive: boolean;
+  localTime: string;
+  utcTime: string;
+}
+
+interface CountdownViewModel {
+  country: string;
+  sessionName: string;
+  sessionType: string;
   days: number;
   hours: number;
   minutes: number;
@@ -49,28 +67,37 @@ function TimeBox({ value, label }: { value: number; label: string }) {
 }
 
 export default function Countdown() {
-  const [data, setData] = useState<CountdownData | null>(null);
+  const [data, setData] = useState<CountdownViewModel | null>(null);
   const [started, setStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const src = new EventSource(`${API_URL}/countdown`);
+    const src = new EventSource(`${API_URL}/api/sessions/stream`);
 
     src.onmessage = (e) => {
-      const parsed: CountdownData = JSON.parse(e.data);
-      setData(parsed);
-      if (parsed.started) {
+      const parsed: CountdownResponse = JSON.parse(e.data);
+      const totalSeconds = Math.max(parsed.timeRemaining, 0);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      setData({
+        country: parsed.session.country,
+        sessionName: parsed.session.sessionName,
+        sessionType: parsed.session.sessionType,
+        days,
+        hours,
+        minutes,
+        seconds,
+        started: parsed.isActive,
+      });
+
+      if (parsed.isActive) {
         setStarted(true);
         src.close();
       }
     };
-
-    src.addEventListener("started", (e) => {
-      const parsed: CountdownData = JSON.parse((e as MessageEvent).data);
-      setData(parsed);
-      setStarted(true);
-      src.close();
-    });
 
     src.onerror = () => {
       setError("Connection to the backend was lost. Is the Go server running?");
@@ -85,8 +112,9 @@ export default function Countdown() {
       <div className="text-center py-12 sm:py-20">
         <p className="text-[#e10600] font-semibold">{error}</p>
         <p className="text-zinc-500 text-sm mt-2">
-          Start the backend with{" "}
-          <code className="bg-zinc-900 px-2 py-0.5 rounded">go run main.go</code>
+          Start the backend in{" "}
+          <code className="bg-zinc-900 px-2 py-0.5 rounded">backend/cmd/api</code>{" "}
+          with <code className="bg-zinc-900 px-2 py-0.5 rounded">go run .</code>
         </p>
       </div>
     );
@@ -106,7 +134,7 @@ export default function Countdown() {
       <div className="text-center py-12 sm:py-20">
         <div className="text-5xl sm:text-6xl mb-4 sm:mb-6">🏁</div>
         <h2 className="text-2xl sm:text-3xl font-bold mb-1">{data.country}</h2>
-        <p className="text-zinc-400 mb-4">{data.session_name}</p>
+        <p className="text-zinc-400 mb-4">{data.sessionName}</p>
         <p className="text-green-400 text-xl font-semibold">
           Session has started!
         </p>
@@ -116,11 +144,13 @@ export default function Countdown() {
 
   return (
     <section className="text-center py-8 sm:py-12">
-      <TypeBadge type={data.session_type} />
+      <TypeBadge type={data.sessionType} />
       <h2 className="text-3xl sm:text-5xl font-bold mt-4 mb-1 tracking-tight">
         {data.country}
       </h2>
-      <p className="text-zinc-400 text-base sm:text-lg mb-8 sm:mb-10">{data.session_name}</p>
+      <p className="text-zinc-400 text-base sm:text-lg mb-8 sm:mb-10">
+        {data.sessionName}
+      </p>
 
       <div className="flex justify-center gap-2 sm:gap-4">
         <TimeBox value={data.days} label="DAYS" />

@@ -1,10 +1,11 @@
 package api
 
 import (
-	"f1-calendar/internal/handlers"
-	"f1-calendar/internal/services"
 	"os"
 	"time"
+
+	"f1-calendar/internal/handlers"
+	"f1-calendar/internal/services"
 
 	"github.com/gin-gonic/gin"
 )

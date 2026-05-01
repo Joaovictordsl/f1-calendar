@@ -5,9 +5,9 @@ import { API_URL } from "@/lib/api";
 
 interface Session {
   country: string;
-  session_name: string;
-  session_type: string;
-  start_time: string;
+  sessionName: string;
+  sessionType: string;
+  startTime: string;
 }
 
 const TYPE_COLORS: Record<string, string> = {
@@ -83,18 +83,18 @@ export default function UpcomingSessions() {
 
       <ul className="space-y-2">
         {sessions.map((s, i) => {
-          const { date, time } = formatDate(s.start_time);
+          const { date, time } = formatDate(s.startTime);
           return (
             <li
               key={i}
               className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-3 sm:px-4 py-3 gap-2 sm:gap-4"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <TypeBadge type={s.session_type} />
+                <TypeBadge type={s.sessionType} />
                 <div className="min-w-0">
                   <p className="font-semibold truncate">{s.country}</p>
                   <p className="text-xs text-zinc-500 truncate">
-                    {s.session_name}
+                    {s.sessionName}
                   </p>
                 </div>
               </div>
